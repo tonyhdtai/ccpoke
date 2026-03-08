@@ -43,12 +43,10 @@ export const ApiRoute = {
   HookNotification: "/hook/notification",
   HookAskUserQuestion: "/hook/ask-user-question",
   HookPermissionRequest: "/hook/permission-request",
-  ResponseData: "/api/responses/:id",
   Health: "/health",
 } as const;
 
 export const DEFAULT_HOOK_PORT = 9377;
-export const MINI_APP_BASE_URL = "https://kaida-palooza.github.io/ccpoke";
 
 export const ChannelName = {
   Telegram: "telegram",

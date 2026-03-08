@@ -156,19 +156,15 @@ export class DiscordChannel implements NotificationChannel {
     this.permissionHandler?.forwardPermission(event).catch(() => {});
   }
 
-  async sendNotification(data: NotificationData, responseUrl?: string): Promise<void> {
+  async sendNotification(data: NotificationData): Promise<void> {
     if (!this.dmChannel) {
       log("[Discord] no DM channel configured");
       return;
     }
 
     try {
-      const embed = formatNotificationEmbed(data, responseUrl);
-      const components = data.sessionId
-        ? [buildChatRow(data.sessionId, responseUrl)]
-        : responseUrl
-          ? [buildViewRow(responseUrl)]
-          : [];
+      const embed = formatNotificationEmbed(data);
+      const components = data.sessionId ? [buildChatRow(data.sessionId)] : [];
 
       await this.dmChannel.send({ embeds: [embed], components });
     } catch (err) {
@@ -334,27 +330,11 @@ export class DiscordChannel implements NotificationChannel {
   }
 }
 
-function buildChatRow(sessionId: string, responseUrl?: string): ActionRowBuilder<ButtonBuilder> {
-  const row = new ActionRowBuilder<ButtonBuilder>();
-
-  if (responseUrl) {
-    row.addComponents(
-      new ButtonBuilder().setLabel("📖 View Details").setStyle(ButtonStyle.Link).setURL(responseUrl)
-    );
-  }
-
-  row.addComponents(
+function buildChatRow(sessionId: string): ActionRowBuilder<ButtonBuilder> {
+  return new ActionRowBuilder<ButtonBuilder>().addComponents(
     new ButtonBuilder()
       .setCustomId(`session_chat:${sessionId}`)
       .setLabel("💬 Chat")
       .setStyle(ButtonStyle.Primary)
-  );
-
-  return row;
-}
-
-function buildViewRow(responseUrl: string): ActionRowBuilder<ButtonBuilder> {
-  return new ActionRowBuilder<ButtonBuilder>().addComponents(
-    new ButtonBuilder().setLabel("📖 View Details").setStyle(ButtonStyle.Link).setURL(responseUrl)
   );
 }

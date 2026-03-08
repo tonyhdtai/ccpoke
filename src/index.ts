@@ -24,7 +24,6 @@ import { ChannelName, CliCommand, InstallMethod, isWindows } from "./utils/const
 import { detectInstallMethod } from "./utils/install-detection.js";
 import { log, logError, logWarn } from "./utils/log.js";
 import { ensureShellCompletion } from "./utils/shell-completion.js";
-import { TunnelManager } from "./utils/tunnel.js";
 import { checkForUpdates } from "./utils/version-check.js";
 
 const args = process.argv.slice(2);
@@ -131,15 +130,6 @@ async function startBot(): Promise<void> {
   await apiServer.start();
   log(`ccpoke: ${t("bot.started", { port: cfg.hook_port })}`);
 
-  const tunnelManager = new TunnelManager();
-  apiServer.setTunnelManager(tunnelManager);
-  try {
-    const tunnelUrl = await tunnelManager.start(cfg.hook_port);
-    log(t("tunnel.started", { url: tunnelUrl }));
-  } catch (err: unknown) {
-    logError(t("tunnel.failed"), err);
-  }
-
   let channel: NotificationChannel;
 
   const deps: ChannelDeps = { sessionMap, stateManager, tmuxBridge, registry };
@@ -156,7 +146,7 @@ async function startBot(): Promise<void> {
       break;
   }
 
-  const handler = new AgentHandler(registry, channel, cfg.hook_port, tunnelManager, chatResolver);
+  const handler = new AgentHandler(registry, channel, chatResolver);
 
   handler.onSessionStart = (rawEvent) => {
     const obj = (typeof rawEvent === "object" && rawEvent !== null ? rawEvent : {}) as Record<
@@ -206,7 +196,6 @@ async function startBot(): Promise<void> {
     log(t("bot.shuttingDown"));
     sessionMap.stopPeriodicScan();
     sessionMap.save();
-    tunnelManager.stop();
     await channel.shutdown();
     await apiServer.stop();
     process.exit(0);

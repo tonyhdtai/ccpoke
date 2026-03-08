@@ -16,12 +16,11 @@ import type { SessionMap, TmuxSession } from "../../tmux/session-map.js";
 import type { SessionStateManager } from "../../tmux/session-state.js";
 import type { TmuxBridge } from "../../tmux/tmux-bridge.js";
 import { log, logDebug, logError, logWarn } from "../../utils/log.js";
-import { extractProseSnippet } from "../../utils/markdown.js";
 import { formatModelName } from "../../utils/stats-format.js";
 import { autoTrustWorkspace, launchAgent } from "../agent-launcher.js";
 import type { ChannelDeps, NotificationChannel, NotificationData } from "../types.js";
 import { AskQuestionHandler } from "./ask-question-handler.js";
-import { escapeMarkdownV2, isInlineMessage, markdownToTelegramV2 } from "./escape-markdown.js";
+import { escapeMarkdownV2, markdownToTelegramV2 } from "./escape-markdown.js";
 import { PendingReplyStore } from "./pending-reply-store.js";
 import { PermissionRequestHandler } from "./permission-request-handler.js";
 import { formatProjectList } from "./project-list.js";
@@ -146,7 +145,7 @@ export class TelegramChannel implements NotificationChannel {
     this.permissionRequestHandler?.forwardPermission(event).catch(() => {});
   }
 
-  async sendNotification(data: NotificationData, responseUrl?: string): Promise<void> {
+  async sendNotification(data: NotificationData): Promise<void> {
     if (!this.chatId) {
       log(t("bot.noChatId"));
       return;
@@ -155,7 +154,7 @@ export class TelegramChannel implements NotificationChannel {
     const text = this.formatNotification(data);
 
     try {
-      await sendTelegramMessage(this.bot, this.chatId, text, responseUrl, data.sessionId);
+      await sendTelegramMessage(this.bot, this.chatId, text, undefined, data.sessionId);
     } catch (err: unknown) {
       logError(t("bot.notificationFailed"), err);
     }
@@ -169,14 +168,17 @@ export class TelegramChannel implements NotificationChannel {
     parts.push(`${titleLine}\n${metaLine}`);
 
     if (data.responseSummary) {
-      if (isInlineMessage(data.responseSummary)) {
-        parts.push(markdownToTelegramV2(data.responseSummary.trim()));
-      } else {
-        const snippet = extractProseSnippet(data.responseSummary, 150);
-        parts.push(escapeMarkdownV2(snippet + "..."));
-      }
+      parts.push(markdownToTelegramV2(data.responseSummary.trim()));
     } else {
       parts.push(escapeMarkdownV2("✅ Task done"));
+    }
+
+    if (data.gitChanges && data.gitChanges.length > 0) {
+      const changeLines = data.gitChanges.map((c) => {
+        const icon = c.status === "added" ? "➕" : c.status === "deleted" ? "➖" : "✏️";
+        return `${icon} ${escapeMarkdownV2(c.file)}`;
+      });
+      parts.push(`📂 *${escapeMarkdownV2("Changes")}*\n${changeLines.join("\n")}`);
     }
 
     if (data.model) {

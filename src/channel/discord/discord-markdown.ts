@@ -5,10 +5,7 @@ import type { NotificationData } from "../types.js";
 
 const DISCORD_EMBED_COLOR = 0x00b894;
 
-export function formatNotificationEmbed(
-  data: NotificationData,
-  responseUrl?: string
-): EmbedBuilder {
+export function formatNotificationEmbed(data: NotificationData): EmbedBuilder {
   const embed = new EmbedBuilder()
     .setColor(DISCORD_EMBED_COLOR)
     .setTitle(`📦 ${data.projectName}`)
@@ -26,10 +23,6 @@ export function formatNotificationEmbed(
 
   if (data.model) {
     embed.addFields({ name: "", value: `🤖 ${formatModelName(data.model)}`, inline: true });
-  }
-
-  if (responseUrl) {
-    embed.setURL(responseUrl);
   }
 
   return embed;

@@ -6,10 +6,7 @@ import type { NotificationData } from "../types.js";
 
 const RESPONSE_TEXT_MAX = 2800;
 
-export function buildNotificationBlocks(
-  data: NotificationData,
-  responseUrl?: string
-): KnownBlock[] {
+export function buildNotificationBlocks(data: NotificationData): KnownBlock[] {
   const blocks: KnownBlock[] = [];
 
   blocks.push({
@@ -40,20 +37,6 @@ export function buildNotificationBlocks(
 
   if (contextElements.length > 0) {
     blocks.push({ type: "context", elements: contextElements });
-  }
-
-  if (responseUrl) {
-    blocks.push({
-      type: "actions",
-      elements: [
-        {
-          type: "button",
-          text: { type: "plain_text", text: "View Details", emoji: true },
-          url: responseUrl,
-          action_id: "view_details",
-        },
-      ],
-    });
   }
 
   return blocks;

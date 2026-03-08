@@ -1,9 +1,6 @@
 import type { NotificationChannel, NotificationData } from "../channel/types.js";
 import { t } from "../i18n/index.js";
-import { MINI_APP_BASE_URL } from "../utils/constants.js";
 import { log, logDebug, logError } from "../utils/log.js";
-import { responseStore } from "../utils/response-store.js";
-import type { TunnelManager } from "../utils/tunnel.js";
 import type { AgentRegistry } from "./agent-registry.js";
 import type { ChatSessionResolver } from "./chat-session-resolver.js";
 
@@ -55,8 +52,6 @@ export class AgentHandler {
   constructor(
     private registry: AgentRegistry,
     private channel: NotificationChannel,
-    private hookPort: number,
-    private tunnelManager: TunnelManager,
     private chatResolver?: ChatSessionResolver
   ) {}
 
@@ -108,8 +103,7 @@ export class AgentHandler {
       this.chatResolver.onStopHook(chatSessionId, result.model);
     }
 
-    const responseUrl = this.buildResponseUrl(data);
-    this.channel.sendNotification(data, responseUrl).catch((err: unknown) => {
+    this.channel.sendNotification(data).catch((err: unknown) => {
       logError(t("hook.notificationFailed"), err);
     });
   }
@@ -205,19 +199,6 @@ export class AgentHandler {
       `[Notif:forward] finalSessionId=${sessionId} tmuxTarget=${event.tmuxTarget ?? "NONE"}`
     );
     this.onNotification?.({ ...event, sessionId });
-  }
-
-  private buildResponseUrl(data: NotificationData): string {
-    const id = responseStore.save(data);
-
-    const apiBase = this.tunnelManager.getPublicUrl() || `http://localhost:${this.hookPort}`;
-    const params = new URLSearchParams({
-      id,
-      api: apiBase,
-      p: data.projectName,
-      a: data.agent,
-    });
-    return `${MINI_APP_BASE_URL}/response/?${params.toString()}`;
   }
 
   private parseAskUserQuestionEvent(raw: unknown): AskUserQuestionEvent | null {

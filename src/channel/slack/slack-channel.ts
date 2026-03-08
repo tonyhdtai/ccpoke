@@ -46,13 +46,13 @@ export class SlackChannel implements NotificationChannel {
 
   async shutdown(): Promise<void> {}
 
-  async sendNotification(data: NotificationData, responseUrl?: string): Promise<void> {
+  async sendNotification(data: NotificationData): Promise<void> {
     if (!this.sender) {
       logError("[Slack] not initialized");
       return;
     }
 
-    const blocks = buildNotificationBlocks(data, responseUrl);
+    const blocks = buildNotificationBlocks(data);
     const text = `${data.projectName} — ${data.agentDisplayName}`;
     await this.sender.sendMessage(text, blocks);
   }

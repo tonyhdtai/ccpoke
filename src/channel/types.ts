@@ -19,7 +19,7 @@ export interface ChannelDeps {
 export interface NotificationChannel {
   initialize(): Promise<void>;
   shutdown(): Promise<void>;
-  sendNotification(data: NotificationData, responseUrl?: string): Promise<void>;
+  sendNotification(data: NotificationData): Promise<void>;
   handleNotificationEvent(event: NotificationEvent): void;
   handleAskUserQuestionEvent(event: AskUserQuestionEvent): void;
   handlePermissionRequestEvent(event: PermissionRequestEvent): void;

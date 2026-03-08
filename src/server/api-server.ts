@@ -6,12 +6,8 @@ import express, { type Express } from "express";
 import { AgentHandler } from "../agent/agent-handler.js";
 import { AgentName } from "../agent/types.js";
 import { t } from "../i18n/index.js";
-import { ApiRoute, MINI_APP_BASE_URL } from "../utils/constants.js";
+import { ApiRoute } from "../utils/constants.js";
 import { log, logDebug, logError } from "../utils/log.js";
-import { responseStore } from "../utils/response-store.js";
-import type { TunnelManager } from "../utils/tunnel.js";
-
-const ALLOWED_CORS_ORIGIN = new URL(MINI_APP_BASE_URL).origin;
 
 export class ApiServer {
   private app: Express;
@@ -19,7 +15,6 @@ export class ApiServer {
   private port: number;
   private secret: string;
   private handler: AgentHandler | null = null;
-  private tunnelManager: TunnelManager | null = null;
 
   constructor(port: number, secret: string) {
     this.port = port;
@@ -37,10 +32,6 @@ export class ApiServer {
     const b = Buffer.from(this.secret);
     if (a.length !== b.length) return false;
     return timingSafeEqual(a, b);
-  }
-
-  setTunnelManager(tunnelManager: TunnelManager): void {
-    this.tunnelManager = tunnelManager;
   }
 
   start(): Promise<void> {
@@ -88,28 +79,6 @@ export class ApiServer {
         next(err);
       }
     );
-    app.get(ApiRoute.ResponseData, (req, res) => {
-      logDebug(
-        `[API] GET ${ApiRoute.ResponseData} id=${req.params.id} origin=${req.headers.origin ?? "none"}`
-      );
-      const requestOrigin = req.headers.origin ?? "";
-      const tunnelUrl = this.tunnelManager?.getPublicUrl();
-      const tunnelOrigin = tunnelUrl ? new URL(tunnelUrl).origin : null;
-      const allowedOrigin =
-        requestOrigin === ALLOWED_CORS_ORIGIN
-          ? ALLOWED_CORS_ORIGIN
-          : tunnelOrigin && requestOrigin === tunnelOrigin
-            ? tunnelOrigin
-            : ALLOWED_CORS_ORIGIN;
-      res.header("Access-Control-Allow-Origin", allowedOrigin);
-      const data = responseStore.get(req.params.id);
-      if (!data) {
-        res.status(404).json({ error: "not_found" });
-        return;
-      }
-      res.json(data);
-    });
-
     app.post(ApiRoute.HookStop, (req, res) => {
       logDebug(`[API] POST ${ApiRoute.HookStop} ip=${req.ip} agent=${req.query.agent ?? "(none)"}`);
       if (!this.isSecretValid(req.headers["x-ccpoke-secret"])) {

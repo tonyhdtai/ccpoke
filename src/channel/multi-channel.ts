@@ -20,8 +20,8 @@ export class MultiChannel implements NotificationChannel {
     await Promise.allSettled(this.channels.map((c) => c.shutdown()));
   }
 
-  async sendNotification(data: NotificationData, responseUrl?: string): Promise<void> {
-    await Promise.allSettled(this.channels.map((c) => c.sendNotification(data, responseUrl)));
+  async sendNotification(data: NotificationData): Promise<void> {
+    await Promise.allSettled(this.channels.map((c) => c.sendNotification(data)));
   }
 
   handleNotificationEvent(event: NotificationEvent): void {
