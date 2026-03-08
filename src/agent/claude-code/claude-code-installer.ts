@@ -12,6 +12,8 @@ import { getPackageVersion, paths, toPosixPath } from "../../utils/paths.js";
 import { buildWindowsHookScript } from "../../utils/windows-hook-script-builder.js";
 import { AgentName } from "../types.js";
 
+const CURL_AUTH_REF_UNIX = `"$HOME/.ccpoke/hooks/.curl-auth"`;
+
 const VERSION_HEADER_PATTERN = /^#\s*ccpoke-version:\s*(\S+)/;
 const VERSION_HEADER_PATTERN_WIN = /^@REM\s+ccpoke-version:\s*(\S+)/;
 
@@ -171,7 +173,7 @@ export class ClaudeCodeInstaller {
 
     mkdirSync(paths.claudeDir, { recursive: true });
     const tmpSettings = `${paths.claudeSettings}.tmp`;
-    writeFileSync(tmpSettings, JSON.stringify(settings, null, 2));
+    writeFileSync(tmpSettings, JSON.stringify(settings, null, 2), { mode: 0o600 });
     renameSync(tmpSettings, paths.claudeSettings);
 
     ClaudeCodeInstaller.writeStopScript(hookPort, hookSecret);
@@ -190,7 +192,7 @@ export class ClaudeCodeInstaller {
     ClaudeCodeInstaller.removePermissionRequestScript();
   }
 
-  private static writeStopScript(hookPort: number, hookSecret: string): void {
+  private static writeStopScript(hookPort: number, _hookSecret: string): void {
     mkdirSync(paths.hooksDir, { recursive: true });
 
     const agentParam = `?agent=${AgentName.ClaudeCode}`;
@@ -199,8 +201,8 @@ export class ClaudeCodeInstaller {
     if (isWindows()) {
       writeFileSync(
         paths.claudeCodeHookScript,
-        buildWindowsHookScript(version, hookPort, `${ApiRoute.HookStop}${agentParam}`, hookSecret),
-        { mode: 0o644 }
+        buildWindowsHookScript(version, hookPort, `${ApiRoute.HookStop}${agentParam}`),
+        { mode: 0o700 }
       );
       return;
     }
@@ -220,14 +222,14 @@ if [ -n "$TMUX_TARGET" ] && echo "$TMUX_TARGET" | grep -qE '^[a-zA-Z0-9_.:/@ -]+
   INPUT=$(echo "$INPUT" | sed 's/}$/,"tmux_target":"'"$TMUX_TARGET"'"}/')
 fi
 echo "$INPUT" | curl -s -X POST "http://$CCPOKE_HOST:${hookPort}${ApiRoute.HookStop}${agentParam}" \\
-  -H "Content-Type: application/json" -H "X-CCPoke-Secret: ${hookSecret}" \\
+  -H "Content-Type: application/json" -K ${CURL_AUTH_REF_UNIX} \\
   --data-binary @- > /dev/null 2>&1 || true
 `;
 
     writeFileSync(paths.claudeCodeHookScript, script, { mode: 0o700 });
   }
 
-  private static writeSessionStartScript(hookPort: number, hookSecret: string): void {
+  private static writeSessionStartScript(hookPort: number, _hookSecret: string): void {
     mkdirSync(paths.hooksDir, { recursive: true });
 
     const version = getPackageVersion();
@@ -235,8 +237,8 @@ echo "$INPUT" | curl -s -X POST "http://$CCPOKE_HOST:${hookPort}${ApiRoute.HookS
     if (isWindows()) {
       writeFileSync(
         paths.claudeCodeSessionStartScript,
-        buildWindowsHookScript(version, hookPort, ApiRoute.HookSessionStart, hookSecret),
-        { mode: 0o644 }
+        buildWindowsHookScript(version, hookPort, ApiRoute.HookSessionStart),
+        { mode: 0o700 }
       );
       return;
     }
@@ -265,7 +267,7 @@ PAYLOAD=$(printf '{"session_id":"%s","cwd":"%s","tmux_target":"%s"}' \\
 
 curl -s -X POST "http://$CCPOKE_HOST:${hookPort}${ApiRoute.HookSessionStart}" \\
   -H "Content-Type: application/json" \\
-  -H "X-CCPoke-Secret: ${hookSecret}" \\
+  -K ${CURL_AUTH_REF_UNIX} \\
   -d "$PAYLOAD" \\
   --max-time 3 > /dev/null 2>&1 || true
 `;
@@ -273,7 +275,7 @@ curl -s -X POST "http://$CCPOKE_HOST:${hookPort}${ApiRoute.HookSessionStart}" \\
     writeFileSync(paths.claudeCodeSessionStartScript, script, { mode: 0o700 });
   }
 
-  private static writeNotificationScript(hookPort: number, hookSecret: string): void {
+  private static writeNotificationScript(hookPort: number, _hookSecret: string): void {
     mkdirSync(paths.hooksDir, { recursive: true });
 
     const version = getPackageVersion();
@@ -281,8 +283,8 @@ curl -s -X POST "http://$CCPOKE_HOST:${hookPort}${ApiRoute.HookSessionStart}" \\
     if (isWindows()) {
       writeFileSync(
         paths.claudeCodeNotificationScript,
-        buildWindowsHookScript(version, hookPort, ApiRoute.HookNotification, hookSecret),
-        { mode: 0o644 }
+        buildWindowsHookScript(version, hookPort, ApiRoute.HookNotification),
+        { mode: 0o700 }
       );
       return;
     }
@@ -300,7 +302,6 @@ elif [ -n "$TMUX" ]; then
   TMUX_TARGET=$(tmux display-message -p '#{session_name}:#{window_index}.#{pane_index}' 2>/dev/null || echo "")
 fi
 
-# Inject tmux_target into the raw JSON from Claude Code
 if [ -n "$TMUX_TARGET" ] && echo "$TMUX_TARGET" | grep -qE '^[a-zA-Z0-9_.:/@ -]+$'; then
   PAYLOAD=$(echo "$INPUT" | sed 's/}$/,"tmux_target":"'"$TMUX_TARGET"'"}/')
 else
@@ -309,7 +310,7 @@ fi
 
 echo "$PAYLOAD" | curl -s -X POST "http://$CCPOKE_HOST:${hookPort}${ApiRoute.HookNotification}" \\
   -H "Content-Type: application/json" \\
-  -H "X-CCPoke-Secret: ${hookSecret}" \\
+  -K ${CURL_AUTH_REF_UNIX} \\
   --data-binary @- \\
   --max-time 5 > /dev/null 2>&1 || true
 `;
@@ -317,7 +318,7 @@ echo "$PAYLOAD" | curl -s -X POST "http://$CCPOKE_HOST:${hookPort}${ApiRoute.Hoo
     writeFileSync(paths.claudeCodeNotificationScript, script, { mode: 0o700 });
   }
 
-  private static writePreToolUseScript(hookPort: number, hookSecret: string): void {
+  private static writePreToolUseScript(hookPort: number, _hookSecret: string): void {
     mkdirSync(paths.hooksDir, { recursive: true });
 
     const version = getPackageVersion();
@@ -325,8 +326,8 @@ echo "$PAYLOAD" | curl -s -X POST "http://$CCPOKE_HOST:${hookPort}${ApiRoute.Hoo
     if (isWindows()) {
       writeFileSync(
         paths.claudeCodePreToolUseScript,
-        buildWindowsHookScript(version, hookPort, ApiRoute.HookAskUserQuestion, hookSecret),
-        { mode: 0o644 }
+        buildWindowsHookScript(version, hookPort, ApiRoute.HookAskUserQuestion),
+        { mode: 0o700 }
       );
       return;
     }
@@ -355,7 +356,7 @@ fi
 
 echo "$PAYLOAD" | curl -s -X POST "http://$CCPOKE_HOST:${hookPort}${ApiRoute.HookAskUserQuestion}" \\
   -H "Content-Type: application/json" \\
-  -H "X-CCPoke-Secret: ${hookSecret}" \\
+  -K ${CURL_AUTH_REF_UNIX} \\
   --data-binary @- \\
   --max-time 3 > /dev/null 2>&1 || true
 `;
@@ -363,7 +364,7 @@ echo "$PAYLOAD" | curl -s -X POST "http://$CCPOKE_HOST:${hookPort}${ApiRoute.Hoo
     writeFileSync(paths.claudeCodePreToolUseScript, script, { mode: 0o700 });
   }
 
-  private static writePermissionRequestScript(hookPort: number, hookSecret: string): void {
+  private static writePermissionRequestScript(hookPort: number, _hookSecret: string): void {
     mkdirSync(paths.hooksDir, { recursive: true });
 
     const version = getPackageVersion();
@@ -371,8 +372,8 @@ echo "$PAYLOAD" | curl -s -X POST "http://$CCPOKE_HOST:${hookPort}${ApiRoute.Hoo
     if (isWindows()) {
       writeFileSync(
         paths.claudeCodePermissionRequestScript,
-        buildWindowsHookScript(version, hookPort, ApiRoute.HookPermissionRequest, hookSecret),
-        { mode: 0o644 }
+        buildWindowsHookScript(version, hookPort, ApiRoute.HookPermissionRequest),
+        { mode: 0o700 }
       );
       return;
     }
@@ -401,7 +402,7 @@ fi
 
 echo "$PAYLOAD" | curl -s -X POST "http://$CCPOKE_HOST:${hookPort}${ApiRoute.HookPermissionRequest}" \\
   -H "Content-Type: application/json" \\
-  -H "X-CCPoke-Secret: ${hookSecret}" \\
+  -K ${CURL_AUTH_REF_UNIX} \\
   --data-binary @- \\
   --max-time 3 > /dev/null 2>&1 || true
 `;
@@ -475,7 +476,7 @@ echo "$PAYLOAD" | curl -s -X POST "http://$CCPOKE_HOST:${hookPort}${ApiRoute.Hoo
     }
 
     const tmpSettings = `${paths.claudeSettings}.tmp`;
-    writeFileSync(tmpSettings, JSON.stringify(settings, null, 2));
+    writeFileSync(tmpSettings, JSON.stringify(settings, null, 2), { mode: 0o600 });
     renameSync(tmpSettings, paths.claudeSettings);
   }
 

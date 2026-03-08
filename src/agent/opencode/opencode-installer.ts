@@ -35,7 +35,7 @@ export class OpencodeInstaller {
     return { complete: missing.length === 0, missing };
   }
 
-  static install(hookPort: number, hookSecret: string): void {
+  static install(hookPort: number, _hookSecret: string): void {
     OpencodeInstaller.uninstall();
 
     mkdirSync(paths.opencodePluginsDir, { recursive: true });
@@ -45,9 +45,23 @@ export class OpencodeInstaller {
     const permissionRoute = ApiRoute.HookPermissionRequest + AGENT_PARAM;
     const askRoute = ApiRoute.HookAskUserQuestion + AGENT_PARAM;
 
+    const authFile = "$HOME/.ccpoke/hooks/.curl-auth";
     const plugin = `// ccpoke-version: ${version}
+import { readFileSync } from "node:fs";
+import { homedir } from "node:os";
+import { join } from "node:path";
+
+function loadAuthHeader() {
+  try {
+    const content = readFileSync(join(homedir(), ".ccpoke", "hooks", ".curl-auth"), "utf-8");
+    const match = content.match(/header\\s*=\\s*"(.+)"/);
+    return match ? match[1] : "";
+  } catch { return ""; }
+}
+
 export default async function({ $, client, directory, worktree }) {
   const ccpokeHost = process.env.CCPOKE_HOST || "localhost";
+  const authHeader = loadAuthHeader();
   let cachedTmuxTarget = null;
   async function detectTmuxTarget() {
     if (cachedTmuxTarget !== null) return cachedTmuxTarget;
@@ -89,7 +103,7 @@ export default async function({ $, client, directory, worktree }) {
           tmux_target: tmuxTarget
         });
         try {
-          await $\`echo \${payload} | curl -s -X POST "http://\${ccpokeHost}:${hookPort}${askRoute}" -H "Content-Type: application/json" -H "X-CCPoke-Secret: ${hookSecret}" --data-binary @- --max-time 5\`.nothrow().quiet();
+          await $\`echo \${payload} | curl -s -X POST "http://\${ccpokeHost}:${hookPort}${askRoute}" -H "Content-Type: application/json" -K ${authFile} --data-binary @- --max-time 5\`.nothrow().quiet();
         } catch {}
         return;
       }
@@ -105,7 +119,7 @@ export default async function({ $, client, directory, worktree }) {
           tmux_target: tmuxTarget
         });
         try {
-          await $\`echo \${payload} | curl -s -X POST "http://\${ccpokeHost}:${hookPort}${permissionRoute}" -H "Content-Type: application/json" -H "X-CCPoke-Secret: ${hookSecret}" --data-binary @- --max-time 5\`.nothrow().quiet();
+          await $\`echo \${payload} | curl -s -X POST "http://\${ccpokeHost}:${hookPort}${permissionRoute}" -H "Content-Type: application/json" -K ${authFile} --data-binary @- --max-time 5\`.nothrow().quiet();
         } catch {}
         return;
       }
@@ -124,7 +138,7 @@ export default async function({ $, client, directory, worktree }) {
         tmux_target: tmuxTarget
       });
       try {
-        await $\`echo \${payload} | curl -s -X POST "http://\${ccpokeHost}:${hookPort}${route}" -H "Content-Type: application/json" -H "X-CCPoke-Secret: ${hookSecret}" --data-binary @- --max-time 5\`.nothrow().quiet();
+        await $\`echo \${payload} | curl -s -X POST "http://\${ccpokeHost}:${hookPort}${route}" -H "Content-Type: application/json" -K ${authFile} --data-binary @- --max-time 5\`.nothrow().quiet();
       } catch {}
     }
   };

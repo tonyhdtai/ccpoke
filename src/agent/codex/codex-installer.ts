@@ -12,6 +12,8 @@ import { ApiRoute, isWindows } from "../../utils/constants.js";
 import { getPackageVersion, paths, toPosixPath } from "../../utils/paths.js";
 import { AgentName } from "../types.js";
 
+const CURL_AUTH_REF_UNIX = `"$HOME/.ccpoke/hooks/.curl-auth"`;
+
 const VERSION_HEADER_PATTERN = /^#\s*ccpoke-version:\s*(\S+)/;
 const NOTIFY_LINE_PATTERN = /^notify\s*=\s*\[([\s\S]*?)\]/m;
 const CCPOKE_MARKER = "ccpoke";
@@ -54,7 +56,7 @@ function readConfigFile(): string {
 function writeConfigFile(content: string): void {
   mkdirSync(dirname(paths.codexConfigToml), { recursive: true });
   const tmp = `${paths.codexConfigToml}.tmp`;
-  writeFileSync(tmp, content);
+  writeFileSync(tmp, content, { mode: 0o600 });
   renameSync(tmp, paths.codexConfigToml);
 }
 
@@ -118,15 +120,15 @@ export class CodexInstaller {
     return { complete: missing.length === 0, missing };
   }
 
-  private static writeScript(hookPort: number, hookSecret: string): void {
+  private static writeScript(hookPort: number, _hookSecret: string): void {
     mkdirSync(paths.hooksDir, { recursive: true });
 
     const version = getPackageVersion();
     const agentParam = `?agent=${AgentName.Codex}`;
 
     if (isWindows()) {
-      const script = `@REM ccpoke-version: ${version}\r\n@echo off\r\nif not defined CCPOKE_HOST set CCPOKE_HOST=localhost\r\ncurl -s -X POST http://%CCPOKE_HOST%:${hookPort}${ApiRoute.HookStop}${agentParam} -H "Content-Type: application/json" -H "X-CCPoke-Secret: ${hookSecret}" -d "%~1" > nul 2>&1\r\n`;
-      writeFileSync(paths.codexHookScript, script, { mode: 0o644 });
+      const script = `@REM ccpoke-version: ${version}\r\n@echo off\r\nif not defined CCPOKE_HOST set CCPOKE_HOST=localhost\r\ncurl -s -X POST http://%CCPOKE_HOST%:${hookPort}${ApiRoute.HookStop}${agentParam} -H "Content-Type: application/json" --config "%USERPROFILE%\\.ccpoke\\hooks\\.curl-auth" -d "%~1" > nul 2>&1\r\n`;
+      writeFileSync(paths.codexHookScript, script, { mode: 0o700 });
       return;
     }
 
@@ -146,7 +148,7 @@ if [ -n "$TMUX_TARGET" ] && echo "$TMUX_TARGET" | grep -qE '^[a-zA-Z0-9_.:/@ -]+
 fi
 echo "$JSON" | curl -s -X POST "http://$CCPOKE_HOST:${hookPort}${ApiRoute.HookStop}${agentParam}" \\
   -H "Content-Type: application/json" \\
-  -H "X-CCPoke-Secret: ${hookSecret}" \\
+  -K ${CURL_AUTH_REF_UNIX} \\
   --data-binary @- > /dev/null 2>&1 || true
 `;
 

@@ -1,5 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { chmodSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { dirname } from "node:path";
 
 import { isValidLocale, Locale, setLocale, t } from "./i18n/index.js";
 import { ChannelName, DEFAULT_HOOK_PORT } from "./utils/constants.js";
@@ -74,6 +75,14 @@ export class ConfigManager {
 
   static generateSecret(): string {
     return randomBytes(32).toString("hex");
+  }
+
+  static writeCurlAuthFile(secret: string): void {
+    mkdirSync(dirname(paths.hookAuthFile), { recursive: true });
+    const content = `header = "X-CCPoke-Secret: ${secret}"`;
+    const tmpPath = `${paths.hookAuthFile}.tmp`;
+    writeFileSync(tmpPath, content, { mode: 0o600 });
+    renameSync(tmpPath, paths.hookAuthFile);
   }
 
   static loadChatState(): ChatState {

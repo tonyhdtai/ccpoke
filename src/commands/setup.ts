@@ -273,6 +273,7 @@ function saveConfig(config: Config): void {
 }
 
 function syncAgentHooks(config: Config, previousAgents: string[]): void {
+  ConfigManager.writeCurlAuthFile(config.hook_secret);
   const registry = createDefaultRegistry();
 
   const removedAgents = previousAgents.filter((a) => !config.agents.includes(a));

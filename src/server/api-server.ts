@@ -1,3 +1,4 @@
+import { timingSafeEqual } from "node:crypto";
 import type { Server } from "node:http";
 
 import express, { type Express } from "express";
@@ -28,6 +29,14 @@ export class ApiServer {
 
   setHandler(handler: AgentHandler): void {
     this.handler = handler;
+  }
+
+  private isSecretValid(received: unknown): boolean {
+    if (typeof received !== "string") return false;
+    const a = Buffer.from(received);
+    const b = Buffer.from(this.secret);
+    if (a.length !== b.length) return false;
+    return timingSafeEqual(a, b);
   }
 
   setTunnelManager(tunnelManager: TunnelManager): void {
@@ -103,8 +112,7 @@ export class ApiServer {
 
     app.post(ApiRoute.HookStop, (req, res) => {
       logDebug(`[API] POST ${ApiRoute.HookStop} ip=${req.ip} agent=${req.query.agent ?? "(none)"}`);
-      const receivedSecret = req.headers["x-ccpoke-secret"];
-      if (receivedSecret !== this.secret) {
+      if (!this.isSecretValid(req.headers["x-ccpoke-secret"])) {
         logDebug(`[API] forbidden: secret mismatch on ${ApiRoute.HookStop}`);
         res.status(403).send("forbidden");
         return;
@@ -125,8 +133,7 @@ export class ApiServer {
       logDebug(
         `[API] POST ${ApiRoute.HookSessionStart} ip=${req.ip} sessionId=${req.body?.session_id ?? "?"}`
       );
-      const receivedSecret = req.headers["x-ccpoke-secret"];
-      if (receivedSecret !== this.secret) {
+      if (!this.isSecretValid(req.headers["x-ccpoke-secret"])) {
         logDebug(`[API] forbidden: secret mismatch on ${ApiRoute.HookSessionStart}`);
         res.status(403).send("forbidden");
         return;
@@ -145,8 +152,7 @@ export class ApiServer {
       logDebug(
         `[API] POST ${ApiRoute.HookNotification} ip=${req.ip} sessionId=${req.body?.session_id ?? "?"}`
       );
-      const receivedSecret = req.headers["x-ccpoke-secret"];
-      if (receivedSecret !== this.secret) {
+      if (!this.isSecretValid(req.headers["x-ccpoke-secret"])) {
         logDebug(`[API] forbidden: secret mismatch on ${ApiRoute.HookNotification}`);
         res.status(403).send("forbidden");
         return;
@@ -165,8 +171,7 @@ export class ApiServer {
       logDebug(
         `[API] POST ${ApiRoute.HookAskUserQuestion} ip=${req.ip} sessionId=${req.body?.session_id ?? "?"}`
       );
-      const receivedSecret = req.headers["x-ccpoke-secret"];
-      if (receivedSecret !== this.secret) {
+      if (!this.isSecretValid(req.headers["x-ccpoke-secret"])) {
         logDebug(`[API] forbidden: secret mismatch on ${ApiRoute.HookAskUserQuestion}`);
         res.status(403).send("forbidden");
         return;
@@ -188,8 +193,7 @@ export class ApiServer {
       logDebug(
         `[API] POST ${ApiRoute.HookPermissionRequest} ip=${req.ip} sessionId=${req.body?.session_id ?? "?"}`
       );
-      const receivedSecret = req.headers["x-ccpoke-secret"];
-      if (receivedSecret !== this.secret) {
+      if (!this.isSecretValid(req.headers["x-ccpoke-secret"])) {
         logDebug(`[API] forbidden: secret mismatch on ${ApiRoute.HookPermissionRequest}`);
         res.status(403).send("forbidden");
         return;

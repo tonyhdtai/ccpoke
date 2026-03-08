@@ -5,6 +5,8 @@ import { getPackageVersion, paths, toPosixPath } from "../../utils/paths.js";
 import { buildWindowsHookScript } from "../../utils/windows-hook-script-builder.js";
 import { AgentName } from "../types.js";
 
+const CURL_AUTH_REF_UNIX = `"$HOME/.ccpoke/hooks/.curl-auth"`;
+
 const VERSION_HEADER_PATTERN = /^#\s*ccpoke-version:\s*(\S+)/;
 const VERSION_HEADER_PATTERN_WIN = /^@REM\s+ccpoke-version:\s*(\S+)/;
 
@@ -79,7 +81,7 @@ export class CursorInstaller {
     config.hooks.stop = filtered;
     if (!config.version) config.version = 1;
 
-    writeFileSync(paths.cursorHooksJson, JSON.stringify(config, null, 2));
+    writeFileSync(paths.cursorHooksJson, JSON.stringify(config, null, 2), { mode: 0o600 });
     CursorInstaller.writeScript(hookPort, hookSecret);
   }
 
@@ -109,7 +111,7 @@ export class CursorInstaller {
     CursorInstaller.removeScript();
   }
 
-  private static writeScript(hookPort: number, hookSecret: string): void {
+  private static writeScript(hookPort: number, _hookSecret: string): void {
     mkdirSync(paths.hooksDir, { recursive: true });
 
     const agentParam = `?agent=${AgentName.Cursor}`;
@@ -117,8 +119,8 @@ export class CursorInstaller {
     if (isWindows()) {
       writeFileSync(
         paths.cursorHookScript,
-        buildWindowsHookScript(version, hookPort, `${ApiRoute.HookStop}${agentParam}`, hookSecret),
-        { mode: 0o644 }
+        buildWindowsHookScript(version, hookPort, `${ApiRoute.HookStop}${agentParam}`),
+        { mode: 0o700 }
       );
       return;
     }
@@ -139,7 +141,7 @@ if [ -n "$TMUX_TARGET" ] && echo "$TMUX_TARGET" | grep -qE '^[a-zA-Z0-9_.:/@ -]+
 fi
 echo "$INPUT" | curl -s -X POST "http://$CCPOKE_HOST:${hookPort}${ApiRoute.HookStop}${agentParam}" \\
   -H "Content-Type: application/json" \\
-  -H "X-CCPoke-Secret: ${hookSecret}" \\
+  -K ${CURL_AUTH_REF_UNIX} \\
   --data-binary @- > /dev/null 2>&1 || true
 `;
 
@@ -174,7 +176,7 @@ echo "$INPUT" | curl -s -X POST "http://$CCPOKE_HOST:${hookPort}${ApiRoute.HookS
       delete config.hooks;
     }
 
-    writeFileSync(paths.cursorHooksJson, JSON.stringify(config, null, 2));
+    writeFileSync(paths.cursorHooksJson, JSON.stringify(config, null, 2), { mode: 0o600 });
   }
 
   private static readConfig(): CursorHooksConfig {

@@ -13,6 +13,8 @@ import {
   type HookEventConfig,
 } from "./gemini-cli-settings.js";
 
+const CURL_AUTH_REF_UNIX = `"$HOME/.ccpoke/hooks/.curl-auth"`;
+
 export class GeminiCliInstaller {
   static isInstalled(): boolean {
     try {
@@ -72,7 +74,7 @@ export class GeminiCliInstaller {
 
     mkdirSync(dirname(paths.geminiSettings), { recursive: true });
     const tmp = `${paths.geminiSettings}.tmp`;
-    writeFileSync(tmp, JSON.stringify(settings, null, 2));
+    writeFileSync(tmp, JSON.stringify(settings, null, 2), { mode: 0o600 });
     renameSync(tmp, paths.geminiSettings);
 
     for (const cfg of buildHookConfigs()) {
@@ -87,17 +89,15 @@ export class GeminiCliInstaller {
     }
   }
 
-  private static writeScript(cfg: HookEventConfig, hookPort: number, hookSecret: string): void {
+  private static writeScript(cfg: HookEventConfig, hookPort: number, _hookSecret: string): void {
     mkdirSync(paths.hooksDir, { recursive: true });
 
     const version = getPackageVersion();
 
     if (isWindows()) {
-      writeFileSync(
-        cfg.scriptPath,
-        buildWindowsHookScript(version, hookPort, cfg.route, hookSecret),
-        { mode: 0o644 }
-      );
+      writeFileSync(cfg.scriptPath, buildWindowsHookScript(version, hookPort, cfg.route), {
+        mode: 0o700,
+      });
       return;
     }
 
@@ -119,7 +119,7 @@ if [ -n "$TMUX_TARGET" ] && echo "$TMUX_TARGET" | grep -qE '^[a-zA-Z0-9_.:/@ -]+
 fi
 echo "$INPUT" | curl -s -X POST "http://$CCPOKE_HOST:${hookPort}${cfg.route}" \\
   -H "Content-Type: application/json" \\
-  -H "X-CCPoke-Secret: ${hookSecret}" \\
+  -K ${CURL_AUTH_REF_UNIX} \\
   --data-binary @- --max-time 5 > /dev/null 2>&1 || true
 ) &
 `;
@@ -157,7 +157,7 @@ echo "$INPUT" | curl -s -X POST "http://$CCPOKE_HOST:${hookPort}${cfg.route}" \\
       }
 
       const tmp = `${paths.geminiSettings}.tmp`;
-      writeFileSync(tmp, JSON.stringify(settings, null, 2));
+      writeFileSync(tmp, JSON.stringify(settings, null, 2), { mode: 0o600 });
       renameSync(tmp, paths.geminiSettings);
     } catch {
       /* settings may not exist */

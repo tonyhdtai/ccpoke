@@ -24,6 +24,7 @@ export const paths = {
   configFile: join(CCPOKE_HOME, "config.json"),
   stateFile: join(CCPOKE_HOME, "state.json"),
   hooksDir: join(CCPOKE_HOME, "hooks"),
+  hookAuthFile: join(CCPOKE_HOME, "hooks", ".curl-auth"),
   responsesDir: join(CCPOKE_HOME, "responses"),
   completionsDir: join(CCPOKE_HOME, "completions"),
   zshCompletion: join(CCPOKE_HOME, "completions", "_ccpoke"),

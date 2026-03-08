@@ -52,6 +52,7 @@ async function loadOrSetupConfig(): Promise<Config> {
 }
 
 function ensureAgentHooks(config: Config): void {
+  ConfigManager.writeCurlAuthFile(config.hook_secret);
   const registry = createDefaultRegistry();
 
   for (const agentName of config.agents) {

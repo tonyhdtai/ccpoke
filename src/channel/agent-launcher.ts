@@ -45,7 +45,11 @@ export function autoTrustWorkspace(
     }
     try {
       const content = tmuxBridge.capturePane(paneTarget, 10);
-      if (content.includes("Trust")) {
+      const hasTrustPrompt =
+        /Do you trust/i.test(content) ||
+        /Trust this (workspace|folder|project)/i.test(content) ||
+        /\bWorkspace Trust\b/.test(content);
+      if (hasTrustPrompt) {
         tmuxBridge.sendSpecialKey(paneTarget, "Enter");
         logDebug(`[AgentLauncher] auto-trusted workspace at ${paneTarget} for ${agentKey}`);
         clearInterval(interval);

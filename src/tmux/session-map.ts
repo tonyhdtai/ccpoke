@@ -159,7 +159,7 @@ export class SessionMap {
     mkdirSync(paths.ccpokeDir, { recursive: true });
     const tmpPath = `${paths.ccpokeDir}/${SESSIONS_FILE}.tmp`;
     const finalPath = `${paths.ccpokeDir}/${SESSIONS_FILE}`;
-    writeFileSync(tmpPath, JSON.stringify({ sessions: data }, null, 2));
+    writeFileSync(tmpPath, JSON.stringify({ sessions: data }, null, 2), { mode: 0o600 });
     renameSync(tmpPath, finalPath);
   }
 

@@ -1,10 +1,25 @@
-import { appendFileSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, closeSync, mkdirSync, openSync, statSync, writeFileSync } from "node:fs";
 
-const DEBUG_LOG = "/tmp/ccpoke-debug.log";
+import { paths } from "./paths.js";
+
+const DEBUG_LOG = `${paths.ccpokeDir}/debug.log`;
 const MAX_LOG_SIZE = 2 * 1024 * 1024;
 let bytesWritten = 0;
 const CHECK_EVERY = 100;
 let writeCount = 0;
+let logFileInitialized = false;
+
+function ensureLogFile(): void {
+  if (logFileInitialized) return;
+  logFileInitialized = true;
+  try {
+    mkdirSync(paths.ccpokeDir, { recursive: true, mode: 0o700 });
+    const fd = openSync(DEBUG_LOG, "a", 0o600);
+    closeSync(fd);
+  } catch {
+    /* best-effort */
+  }
+}
 
 type LogLevel = "debug" | "info" | "warn" | "error";
 const LEVEL_ORDER: Record<LogLevel, number> = { debug: 0, info: 1, warn: 2, error: 3 };
@@ -27,9 +42,12 @@ function formatError(err: unknown): string {
 }
 
 try {
+  ensureLogFile();
   const size = statSync(DEBUG_LOG).size;
   if (size > MAX_LOG_SIZE) {
-    writeFileSync(DEBUG_LOG, `--- log truncated (was ${(size / 1024 / 1024).toFixed(1)}MB) ---\n`);
+    writeFileSync(DEBUG_LOG, `--- log truncated (was ${(size / 1024 / 1024).toFixed(1)}MB) ---\n`, {
+      mode: 0o600,
+    });
   } else {
     bytesWritten = size;
   }
@@ -39,12 +57,13 @@ try {
 
 function writeFile(line: string): void {
   try {
-    appendFileSync(DEBUG_LOG, line + "\n");
+    ensureLogFile();
+    appendFileSync(DEBUG_LOG, line + "\n", { mode: 0o600 });
     bytesWritten += line.length + 1;
     writeCount++;
 
     if (writeCount % CHECK_EVERY === 0 && bytesWritten > MAX_LOG_SIZE) {
-      writeFileSync(DEBUG_LOG, `--- log truncated ---\n`);
+      writeFileSync(DEBUG_LOG, `--- log truncated ---\n`, { mode: 0o600 });
       bytesWritten = 25;
     }
   } catch {
